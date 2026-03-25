@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Corrida das Vogais</title>
+
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial;
+    background: #87CEEB;
+    text-align: center;
+}
+
+#info {
+    font-size: 20px;
+    margin: 10px;
+}
+
+#jogo {
+    position: relative;
+    width: 800px;
+    height: 500px;
+    margin: auto;
+    background: #e0f7ff;
+    border: 3px solid #333;
+    overflow: hidden;
+}
+
+#player {
+    width: 60px;
+    position: absolute;
+    bottom: 20px;
+    left: 370px;
+}
+
+.vogal {
+    position: absolute;
+    font-size: 30px;
+    color: green;
+}
+
+.obstaculo {
+    position: absolute;
+    font-size: 30px;
+    color: red;
+}
+
+#menu, #gameOver {
+    position: absolute;
+    width: 800px;
+    height: 500px;
+    background: rgba(0,0,0,0.8);
+    color: white;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 18px;
+    margin: 10px;
+    cursor: pointer;
+}
+</style>
+
+</head>
+
+<body>
+
+<div id="info">
+    Pontos: <span id="pontos">0</span> |
+    Vidas: <span id="vidas">3</span> |
+    Tempo: <span id="tempo">30</span> |
+    Nível: <span id="nivel">1</span>
+</div>
+
+<div id="jogo">
+
+    <img id="player" src="img/player.png">
+
+    <div id="menu">
+        <h1>Corrida das Vogais</h1>
+        <button onclick="iniciar()">Jogar</button>
+    </div>
+
+    <div id="gameOver" style="display:none;">
+        <h1>Game Over</h1>
+        <button onclick="reviver()">Reviver</button>
+    </div>
+
+</div>
+
+<script>
+
+let player = document.getElementById("player");
+let posX = 370;
+
+let pontos = 0;
+let vidas = 3;
+let tempo = 30;
+let nivel = 1;
+
+let jogoRodando = false;
+
+// sons
+let somMoeda = new Audio("audio/moeda.mp3");
+let somHit = new Audio("audio/hit.mp3");
+let musica = new Audio("audio/musica.mp3");
+
+musica.loop = true;
+musica.volume = 0.5;
+
+// desbloquear áudio
+document.addEventListener("keydown", () => {
+    musica.play().catch(()=>{});
+}, { once: true });
+
+// movimento
+document.addEventListener("keydown", function(e) {
+
+    if (!jogoRodando) return;
+
+    if (e.key === "ArrowLeft") posX -= 30;
+    if (e.key === "ArrowRight") posX += 30;
+
+    if (posX < 0) posX = 0;
+    if (posX > 740) posX = 740;
+
+    player.style.left = posX + "px";
+});
+
+// iniciar jogo
+function iniciar() {
+    document.getElementById("menu").style.display = "none";
+    jogoRodando = true;
+    musica.play();
+
+    loopJogo();
+    iniciarTempo();
+}
+
+// cronômetro
+function iniciarTempo() {
+    let t = setInterval(() => {
+
+        if (!jogoRodando) return;
+
+        tempo--;
+        document.getElementById("tempo").innerText = tempo;
+
+        if (tempo <= 0) {
+            nivel++;
+            tempo = 30;
+            document.getElementById("nivel").innerText = nivel;
+        }
+
+    }, 1000);
+}
+
+// criar vogais
+function criarVogal() {
+
+    let jogo = document.getElementById("jogo");
+    let vogais = ["A","E","I","O","U"];
+
+    let v = document.createElement("div");
+    v.classList.add("vogal");
+    v.innerText = vogais[Math.floor(Math.random() * 5)];
+
+    v.style.left = Math.random() * 760 + "px";
+    v.style.top = "0px";
+
+    jogo.appendChild(v);
+
+    let velocidade = 4 + nivel;
+
+    let queda = setInterval(() => {
+
+        let top = parseInt(v.style.top);
+        v.style.top = (top + velocidade) + "px";
+
+        colisao(v, "vogal", queda);
+
+        if (top > 480) {
+            v.remove();
+            clearInterval(queda);
+        }
+
+    }, 30);
+}
+
+// criar consoantes
+function criarConsoante() {
+
+    let jogo = document.getElementById("jogo");
+    let letras = "BCDFGHJKLMNPQRSTVWXYZ";
+
+    let c = document.createElement("div");
+    c.classList.add("obstaculo");
+    c.innerText = letras[Math.floor(Math.random() * letras.length)];
+
+    c.style.left = Math.random() * 760 + "px";
+    c.style.top = "0px";
+
+    jogo.appendChild(c);
+
+    let velocidade = 5 + nivel;
+
+    let queda = setInterval(() => {
+
+        let top = parseInt(c.style.top);
+        c.style.top = (top + velocidade) + "px";
+
+        colisao(c, "obstaculo", queda);
+
+        if (top > 480) {
+            c.remove();
+            clearInterval(queda);
+        }
+
+    }, 30);
+}
+
+// colisão
+function colisao(obj, tipo, intervalo) {
+
+    let p = player.getBoundingClientRect();
+    let o = obj.getBoundingClientRect();
+
+    if (
+        p.left < o.right &&
+        p.right > o.left &&
+        p.top < o.bottom &&
+        p.bottom > o.top
+    ) {
+
+        if (tipo === "vogal") {
+            pontos += 10;
+            somMoeda.currentTime = 0;
+            somMoeda.play();
+        }
+
+        if (tipo === "obstaculo") {
+            vidas--;
+            somHit.currentTime = 0;
+            somHit.play();
+        }
+
+        atualizar();
+
+        obj.remove();
+        clearInterval(intervalo);
+
+        if (vidas <= 0) {
+            gameOver();
+        }
+    }
+}
+
+// atualizar HUD
+function atualizar() {
+    document.getElementById("pontos").innerText = pontos;
+    document.getElementById("vidas").innerText = vidas;
+}
+
+// loop principal
+function loopJogo() {
+
+    setInterval(() => {
+        if (jogoRodando) criarVogal();
+    }, 1200 - (nivel * 100));
+
+    setInterval(() => {
+        if (jogoRodando) criarConsoante();
+    }, 1500 - (nivel * 100));
+}
+
+// game over
+function gameOver() {
+    jogoRodando = false;
+    musica.pause();
+    document.getElementById("gameOver").style.display = "flex";
+}
+
+// reviver (volta nível 1)
+function reviver() {
+    pontos = 0;
+    vidas = 3;
+    nivel = 1;
+    tempo = 30;
+
+    atualizar();
+
+    document.getElementById("nivel").innerText = nivel;
+    document.getElementById("tempo").innerText = tempo;
+
+    document.getElementById("gameOver").style.display = "none";
+
+    jogoRodando = true;
+    musica.play();
+}
+
+</script>
+
+</body>
+</html>
